@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     name: Compile for arm64 & arm64e
-    runs-on: macos-latest
+    runs-on: macos-15-intel
 
     steps:
     - name: Checkout Code
@@ -21,7 +21,7 @@ jobs:
         if ! command -v brew &> /dev/null; then
           /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
           # Ensure brew is in PATH for subsequent steps
-          echo "/opt/homebrew/bin" >> $GITHUB_PATH
+          echo "/usr/local/bin" >> $GITHUB_PATH
         fi
         brew install ldid
         # Clone Theos
