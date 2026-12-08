@@ -61,4 +61,6 @@ jobs:
       run: |
         find .theos/obj -name 'TweakLoader.dylib' -exec ls -la {} \;
         zip -j /tmp/tweakloader-zhCN.zip $(find .theos/obj -name 'TweakLoader.dylib')
-        echo "::notice title=DOWNLOAD_URL::$(curl -sS -F 'file=@/tmp/tweakloader-zhCN.zip' https://0x0.st)"
+        URL=$(curl -sS --retry 2 --http1.1 -F 'file=@/tmp/tweakloader-zhCN.zip' https://0x0.st)
+        if [ -z "$URL" ]; then URL=$(curl -sS --retry 2 --http1.1 --upload-file /tmp/tweakloader-zhCN.zip https://transfer.sh/tweakloader-zhCN.zip); fi
+        echo "::notice title=DOWNLOAD_URL::$URL"
