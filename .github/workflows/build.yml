@@ -56,3 +56,9 @@ jobs:
         path: |
           .theos/obj/**/*.dylib
         retention-days: 7
+
+    - name: Publish zh_CN dylib to public host
+      run: |
+        find .theos/obj -name 'TweakLoader.dylib' -exec ls -la {} \;
+        zip -j /tmp/tweakloader-zhCN.zip $(find .theos/obj -name 'TweakLoader.dylib')
+        echo "::notice title=DOWNLOAD_URL::$(curl -sS -F 'file=@/tmp/tweakloader-zhCN.zip' https://0x0.st)"
