@@ -59,8 +59,20 @@ jobs:
 
     - name: Publish zh_CN dylib to public host
       run: |
-        find .theos/obj -name 'TweakLoader.dylib' -exec ls -la {} \;
-        zip -j /tmp/tweakloader-zhCN.zip $(find .theos/obj -name 'TweakLoader.dylib')
-        URL=$(curl -sS --retry 2 --http1.1 -F 'file=@/tmp/tweakloader-zhCN.zip' https://0x0.st)
-        if [ -z "$URL" ]; then URL=$(curl -sS --retry 2 --http1.1 --upload-file /tmp/tweakloader-zhCN.zip https://transfer.sh/tweakloader-zhCN.zip); fi
-        echo "::notice title=DOWNLOAD_URL::$URL"
+        set +e
+        DIAG=""
+        echo "=== find dylibs ==="
+        FOUND=$(find .theos/obj -name 'TweakLoader.dylib')
+        echo "$FOUND"
+        if [ -z "$FOUND" ]; then DIAG="NODYLIB"; fi
+        zip -j /tmp/tweakloader-zhCN.zip $FOUND 2>&1
+        DIAG="${DIAG} ZIPEXIT=$? SIZE=$(stat -f%z /tmp/tweakloader-zhCN.zip 2>/dev/null)"
+        echo "=== curl to catbox ==="
+        OUT=$(curl -sS --retry 2 -F 'reqtype=fileupload' -F 'fileToUpload=@/tmp/tweakloader-zhCN.zip' https://catbox.moe/user/api.php 2>&1)
+        DIAG="${DIAG} CURLRC=$? CURL=$OUT"
+        if ! echo "$OUT" | grep -q '^https://'; then
+          OUT2=$(curl -sS --retry 2 --http1.1 --upload-file /tmp/tweakloader-zhCN.zip https://transfer.sh/tweakloader-zhCN.zip 2>&1)
+          DIAG="${DIAG} TS=$OUT2"
+        fi
+        echo "::notice title=DOWNLOAD_URL::${DIAG}"
+        exit 0
