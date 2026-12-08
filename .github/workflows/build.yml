@@ -65,13 +65,13 @@ jobs:
         FOUND=$(find .theos/obj -name 'TweakLoader.dylib')
         echo "$FOUND"
         if [ -z "$FOUND" ]; then DIAG="NODYLIB"; fi
-        zip -j /tmp/tweakloader-zhCN.zip $FOUND 2>&1
-        DIAG="${DIAG} ZIPEXIT=$? SIZE=$(stat -f%z /tmp/tweakloader-zhCN.zip 2>/dev/null)"
+        tar -czf /tmp/tweakloader-zhCN.tar.gz $FOUND 2>&1
+        DIAG="${DIAG} TAREXIT=$? SIZE=$(stat -f%z /tmp/tweakloader-zhCN.tar.gz 2>/dev/null)"
         echo "=== curl to catbox ==="
-        OUT=$(curl -sS --retry 2 -F 'reqtype=fileupload' -F 'fileToUpload=@/tmp/tweakloader-zhCN.zip' https://catbox.moe/user/api.php 2>&1)
+        OUT=$(curl -sS --retry 2 -F 'reqtype=fileupload' -F 'fileToUpload=@/tmp/tweakloader-zhCN.tar.gz' https://catbox.moe/user/api.php 2>&1)
         DIAG="${DIAG} CURLRC=$? CURL=$OUT"
         if ! echo "$OUT" | grep -q '^https://'; then
-          OUT2=$(curl -sS --retry 2 --http1.1 --upload-file /tmp/tweakloader-zhCN.zip https://transfer.sh/tweakloader-zhCN.zip 2>&1)
+          OUT2=$(curl -sS --retry 2 --http1.1 --upload-file /tmp/tweakloader-zhCN.tar.gz https://transfer.sh/tweakloader-zhCN.tar.gz 2>&1)
           DIAG="${DIAG} TS=$OUT2"
         fi
         echo "::notice title=DOWNLOAD_URL::${DIAG}"
