@@ -36,13 +36,25 @@ jobs:
           https://github.com/xybp888/iOS-SDKs/releases/download/iOS17.3.1-SDKs/iPhoneOS17.3.1.sdk.zip
         unzip /tmp/iPhoneOS17.3.1.sdk.zip -d "$THEOS/sdks/"
         rm /tmp/iPhoneOS17.3.1.sdk.zip
-        ls -R "$THEOS/sdks/"
 
     - name: Build the Tweak (dylib only)
       run: |
         echo "Building with THEOS=$THEOS"
-        ls -la "$THEOS/sdks"
-        make
+        make V=1
+
+    - name: Diagnose built dylibs
+      run: |
+        set +e
+        DIAG=""
+        for f in $(find .theos -name '*.dylib'); do
+          SIZE=$(stat -f%z "$f")
+          CN=$(grep -a -c '状态栏' "$f")
+          DIAG="${DIAG} [$f size=$SIZE cn=$CN];"
+        done
+        echo "::notice title=DIAG::${DIAG}"
+        echo "=== verbose build tail ==="
+        grep -a -n 'sectcreate\|SpringBoardTweak.dylib' Makefile
+        exit 0
 
     - name: Collect dylibs into arch folders
       run: |
@@ -50,14 +62,12 @@ jobs:
         for f in $(find .theos/obj -name 'TweakLoader.dylib'); do
           case "$f" in
             *arm64e*) D=arm64e ;;
-            *arm64*)  D=arm64 ;;
-            *) D=unknown ;;
+            *arm64*)  D=arm64  ;;
+            *) D=final ;;
           esac
           mkdir -p "/tmp/dist/$D"
           cp "$f" "/tmp/dist/$D/TweakLoader.dylib"
-          echo "$f -> $D"
         done
-        find /tmp/dist -type f -exec ls -la {} \;
         tar -czf /tmp/TweakLoader-zhCN.tar.gz -C /tmp/dist .
         ls -la /tmp/TweakLoader-zhCN.tar.gz
 
