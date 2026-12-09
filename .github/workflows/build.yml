@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ "master" ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Compile for arm64 & arm64e
@@ -17,19 +20,14 @@ jobs:
 
     - name: Set up Theos
       run: |
-        # Install Homebrew if missing
         if ! command -v brew &> /dev/null; then
           /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-          # Ensure brew is in PATH for subsequent steps
           echo "/usr/local/bin" >> $GITHUB_PATH
         fi
         brew install ldid
-        # Clone Theos
         git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
-
-        # Export persistent env vars
         echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-        echo "$HOME/theos/bin" >> $GITHUB_PATH  # 更安全的 PATH 添加方式
+        echo "$HOME/theos/bin" >> $GITHUB_PATH
 
     - name: Install iOS SDKs
       run: |
@@ -38,17 +36,31 @@ jobs:
           https://github.com/xybp888/iOS-SDKs/releases/download/iOS17.3.1-SDKs/iPhoneOS17.3.1.sdk.zip
         unzip /tmp/iPhoneOS17.3.1.sdk.zip -d "$THEOS/sdks/"
         rm /tmp/iPhoneOS17.3.1.sdk.zip
-
-        # Confirm extraction
-        echo "Extracted SDKs:"
         ls -R "$THEOS/sdks/"
 
     - name: Build the Tweak (dylib only)
       run: |
         echo "Building with THEOS=$THEOS"
-        echo "Available SDKs:"
         ls -la "$THEOS/sdks"
-        make  
+        make
+
+    - name: Collect dylibs into arch folders
+      run: |
+        mkdir -p /tmp/dist
+        for f in $(find .theos/obj -name 'TweakLoader.dylib'); do
+          case "$f" in
+            *arm64e*) D=arm64e ;;
+            *arm64*)  D=arm64 ;;
+            *) D=unknown ;;
+          esac
+          mkdir -p "/tmp/dist/$D"
+          cp "$f" "/tmp/dist/$D/TweakLoader.dylib"
+          echo "$f -> $D"
+        done
+        find /tmp/dist -type f -exec ls -la {} \;
+        tar -czf /tmp/TweakLoader-zhCN.tar.gz -C /tmp/dist .
+        ls -la /tmp/TweakLoader-zhCN.tar.gz
+
     - name: Upload dylib Artifact
       uses: actions/upload-artifact@v4
       with:
@@ -57,22 +69,10 @@ jobs:
           .theos/obj/**/*.dylib
         retention-days: 7
 
-    - name: Publish zh_CN dylib to public host
-      run: |
-        set +e
-        DIAG=""
-        echo "=== find dylibs ==="
-        FOUND=$(find .theos/obj -name 'TweakLoader.dylib')
-        echo "$FOUND"
-        if [ -z "$FOUND" ]; then DIAG="NODYLIB"; fi
-        tar -czf /tmp/tweakloader-zhCN.tar.gz $FOUND 2>&1
-        DIAG="${DIAG} TAREXIT=$? SIZE=$(stat -f%z /tmp/tweakloader-zhCN.tar.gz 2>/dev/null)"
-        echo "=== curl to catbox ==="
-        OUT=$(curl -sS --retry 2 -F 'reqtype=fileupload' -F 'fileToUpload=@/tmp/tweakloader-zhCN.tar.gz' https://catbox.moe/user/api.php 2>&1)
-        DIAG="${DIAG} CURLRC=$? CURL=$OUT"
-        if ! echo "$OUT" | grep -q '^https://'; then
-          OUT2=$(curl -sS --retry 2 --http1.1 --upload-file /tmp/tweakloader-zhCN.tar.gz https://transfer.sh/tweakloader-zhCN.tar.gz 2>&1)
-          DIAG="${DIAG} TS=$OUT2"
-        fi
-        echo "::notice title=DOWNLOAD_URL::${DIAG}"
-        exit 0
+    - name: Publish to Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: zhCN-build-latest
+        name: TweakLoader zh_CN (latest build)
+        make_latest: true
+        files: /tmp/TweakLoader-zhCN.tar.gz
